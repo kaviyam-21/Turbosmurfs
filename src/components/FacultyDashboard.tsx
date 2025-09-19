@@ -1,126 +1,85 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line } from 'recharts';
-import { CheckCircle, XCircle, Clock, Users, FileText, TrendingUp, Download, Eye } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, FileText, Eye, Plus } from 'lucide-react';
+import { facultyAPI, getAuthToken } from '../services/api';
+import { useAuth } from '../hooks/useAuth';
+import { useDataStore } from '../hooks/useDataStore';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { Textarea } from './ui/textarea';
 
 export function FacultyDashboard() {
-  const [selectedTimeframe, setSelectedTimeframe] = useState('month');
+  const { user } = useAuth();
+  const { submissions, updateSubmissionStatus, events, addEvent } = useDataStore();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [welcome, setWelcome] = useState<string>('');
 
-  const pendingSubmissions = [
-    {
-      id: 1,
-      studentName: "Alex Johnson",
-      studentId: "CS2021001",
-      title: "Hackathon Winner Certificate",
-      type: "Competitions",
-      dateSubmitted: "2024-01-05",
-      description: "First place winner in university hackathon",
-      document: "hackathon-winner.pdf"
-    },
-    {
-      id: 2,
-      studentName: "Sarah Chen",
-      studentId: "CS2021002", 
-      title: "Google Data Analytics Certificate",
-      type: "Certifications",
-      dateSubmitted: "2024-01-08",
-      description: "Google Career Certificate in Data Analytics",
-      document: "google-cert-data.pdf"
-    },
-    {
-      id: 3,
-      studentName: "Mike Rodriguez",
-      studentId: "CS2020045",
-      title: "Student Council President",
-      type: "Leadership",
-      dateSubmitted: "2024-01-10",
-      description: "Elected as Student Council President for academic year 2024",
-      document: "election-certificate.pdf"
-    },
-    {
-      id: 4,
-      studentName: "Emily Davis",
-      studentId: "CS2021078",
-      title: "Food Bank Volunteer",
-      type: "Community Service",
-      dateSubmitted: "2024-01-12",
-      description: "150 hours of community service at local food bank",
-      document: "volunteer-hours.pdf"
-    }
-  ];
+  // Event form
+  const [eventForm, setEventForm] = useState({ title: '', description: '', date: '' });
+
+  useEffect(() => {
+    const fetchDashboard = async () => {
+      const token = getAuthToken();
+      if (token === 'dummy') {
+        setWelcome(`Welcome to faculty dashboard, ${(user?.full_name || user?.username) ?? 'Faculty'}!`);
+        setLoading(false);
+        return;
+      }
+      try {
+        const data = await facultyAPI.getDashboard();
+        setWelcome(data.message);
+      } catch (err) {
+        setError('Failed to load faculty dashboard.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchDashboard();
+  }, [user]);
 
   const verificationStats = {
-    pending: 12,
-    approved: 89,
-    rejected: 8,
-    totalThisMonth: 109
+    pending: submissions.filter(s => s.status === 'Pending').length,
+    approved: submissions.filter(s => s.status === 'Approved').length,
+    rejected: submissions.filter(s => s.status === 'Rejected').length,
+    totalThisMonth: submissions.length
   };
 
-  const submissionTrends = [
-    { month: 'Aug', submissions: 45 },
-    { month: 'Sep', submissions: 52 },
-    { month: 'Oct', submissions: 67 },
-    { month: 'Nov', submissions: 43 },
-    { month: 'Dec', submissions: 38 },
-    { month: 'Jan', submissions: 63 }
-  ];
-
-  const categoryData = [
-    { name: 'Certifications', value: 35, color: '#2563EB' },
-    { name: 'Conferences', value: 22, color: '#14B8A6' },
-    { name: 'Competitions', value: 18, color: '#f59e0b' },
-    { name: 'Leadership', value: 12, color: '#8b5cf6' },
-    { name: 'Community Service', value: 13, color: '#ef4444' }
-  ];
-
-  const studentActivity = [
-    { month: 'Aug', activeStudents: 234 },
-    { month: 'Sep', activeStudents: 267 },
-    { month: 'Oct', activeStudents: 289 },
-    { month: 'Nov', activeStudents: 245 },
-    { month: 'Dec', activeStudents: 198 },
-    { month: 'Jan', activeStudents: 312 }
-  ];
-
-  const topPerformers = [
-    { name: "Alex Johnson", impactIndex: 9.2, submissions: 15 },
-    { name: "Sarah Chen", impactIndex: 8.9, submissions: 12 },
-    { name: "Mike Rodriguez", impactIndex: 8.7, submissions: 14 },
-    { name: "Emily Davis", impactIndex: 8.5, submissions: 11 },
-    { name: "David Kim", impactIndex: 8.3, submissions: 9 }
-  ];
-
   const handleApprove = (submissionId: number) => {
-    console.log(`Approved submission ${submissionId}`);
+    updateSubmissionStatus(submissionId, 'Approved');
   };
 
   const handleReject = (submissionId: number) => {
-    console.log(`Rejected submission ${submissionId}`);
+    updateSubmissionStatus(submissionId, 'Rejected');
   };
 
   const handleViewDocument = (document: string) => {
     console.log(`Viewing document: ${document}`);
   };
 
-  const handleExportReport = () => {
-    console.log('Exporting analytics report...');
+  const handleCreateEvent = () => {
+    if (!eventForm.title || !eventForm.date) return;
+    addEvent({ title: eventForm.title, description: eventForm.description, date: eventForm.date, createdBy: user?.full_name || user?.username || 'Faculty' });
+    setEventForm({ title: '', description: '', date: '' });
   };
+
+  if (loading) {
+    return <div className="min-h-[60vh] flex items-center justify-center">Loading dashboard...</div>;
+  }
+
+  if (error) {
+    return <div className="min-h-[60vh] flex items-center justify-center text-red-600">{error}</div>;
+  }
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Faculty Dashboard</h1>
-          <p className="text-gray-600">Verification and analytics overview</p>
+          <p className="text-gray-600">{welcome || 'Verification overview'}</p>
         </div>
-        <Button onClick={handleExportReport} className="bg-teal-600 hover:bg-teal-700">
-          <Download className="w-4 h-4 mr-2" />
-          Export Report
-        </Button>
       </div>
 
       {/* Stats Overview */}
@@ -165,7 +124,7 @@ export function FacultyDashboard() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-blue-600">Total This Month</p>
+                <p className="text-sm font-medium text-blue-600">Total</p>
                 <p className="text-2xl font-bold text-blue-900">{verificationStats.totalThisMonth}</p>
               </div>
               <FileText className="w-8 h-8 text-blue-600" />
@@ -174,230 +133,130 @@ export function FacultyDashboard() {
         </Card>
       </div>
 
-      <Tabs defaultValue="verification" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="verification">Verification Queue</TabsTrigger>
-          <TabsTrigger value="analytics">Analytics</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="verification" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Clock className="w-5 h-5" />
-                <span>Pending Submissions ({pendingSubmissions.length})</span>
-              </CardTitle>
-              <CardDescription>
-                Review and verify student achievement submissions
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {pendingSubmissions.map((submission) => (
-                  <Card key={submission.id} className="border border-gray-200">
-                    <CardContent className="p-6">
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <div className="flex items-center space-x-3 mb-2">
-                            <h3 className="font-semibold text-lg text-gray-900">{submission.title}</h3>
-                            <Badge variant="outline" className="text-xs">
-                              {submission.type}
-                            </Badge>
-                          </div>
-                          <div className="space-y-1 text-sm text-gray-600 mb-3">
-                            <p><strong>Student:</strong> {submission.studentName} ({submission.studentId})</p>
-                            <p><strong>Submitted:</strong> {new Date(submission.dateSubmitted).toLocaleDateString()}</p>
-                            <p><strong>Document:</strong> {submission.document}</p>
-                          </div>
-                          <p className="text-gray-700">{submission.description}</p>
-                        </div>
-                        <div className="flex flex-col space-y-2 ml-4">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleViewDocument(submission.document)}
-                            className="flex items-center space-x-1"
-                          >
-                            <Eye className="w-4 h-4" />
-                            <span>View</span>
-                          </Button>
-                          <Button
-                            size="sm"
-                            onClick={() => handleApprove(submission.id)}
-                            className="bg-green-600 hover:bg-green-700 flex items-center space-x-1"
-                          >
-                            <CheckCircle className="w-4 h-4" />
-                            <span>Approve</span>
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => handleReject(submission.id)}
-                            className="flex items-center space-x-1"
-                          >
-                            <XCircle className="w-4 h-4" />
-                            <span>Reject</span>
-                          </Button>
-                        </div>
+      {/* Verification Section Only */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center space-x-2">
+            <Clock className="w-5 h-5" />
+            <span>Pending Submissions ({submissions.length})</span>
+          </CardTitle>
+          <CardDescription>
+            Review and verify student achievement submissions
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            {submissions.map((submission) => (
+              <Card key={submission.id} className="border border-gray-200">
+                <CardContent className="p-6">
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center space-x-3 mb-2">
+                        <h3 className="font-semibold text-lg text-gray-900">{submission.title}</h3>
+                        {submission.type && (
+                          <Badge variant="outline" className="text-xs">
+                            {submission.type}
+                          </Badge>
+                        )}
+                        <Badge className={
+                          submission.status === 'Approved' ? 'bg-green-100 text-green-800' :
+                          submission.status === 'Rejected' ? 'bg-red-100 text-red-800' :
+                          'bg-yellow-100 text-yellow-800'
+                        }>
+                          <span className="ml-1">{submission.status}</span>
+                        </Badge>
                       </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="analytics" className="space-y-6">
-          {/* Analytics Controls */}
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-gray-900">Analytics Dashboard</h3>
-                <div className="flex items-center space-x-4">
-                  <Select value={selectedTimeframe} onValueChange={setSelectedTimeframe}>
-                    <SelectTrigger className="w-32">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="week">This Week</SelectItem>
-                      <SelectItem value="month">This Month</SelectItem>
-                      <SelectItem value="semester">This Semester</SelectItem>
-                      <SelectItem value="year">This Year</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Button onClick={handleExportReport} variant="outline" size="sm">
-                    <Download className="w-4 h-4 mr-2" />
-                    Export Excel
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Charts Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Submission Trends */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Submission Trends</CardTitle>
-                <CardDescription>Monthly submission volume over time</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={submissionTrends}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="month" />
-                    <YAxis />
-                    <Tooltip />
-                    <Bar dataKey="submissions" fill="#2563EB" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
-
-            {/* Category Breakdown */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Submission Categories</CardTitle>
-                <CardDescription>Breakdown by achievement type</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={300}>
-                  <PieChart>
-                    <Pie
-                      data={categoryData}
-                      cx="50%"
-                      cy="50%"
-                      outerRadius={80}
-                      dataKey="value"
-                      label={({ name, value }) => `${name}: ${value}`}
-                    >
-                      {categoryData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
-
-            {/* Student Activity */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Active Students</CardTitle>
-                <CardDescription>Number of students with submissions</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={300}>
-                  <LineChart data={studentActivity}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="month" />
-                    <YAxis />
-                    <Tooltip />
-                    <Line type="monotone" dataKey="activeStudents" stroke="#14B8A6" strokeWidth={2} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
-
-            {/* Top Performers */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Top Performers</CardTitle>
-                <CardDescription>Students with highest Impact Index</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {topPerformers.map((student, index) => (
-                    <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                      <div>
-                        <p className="font-medium text-gray-900">{student.name}</p>
-                        <p className="text-sm text-gray-500">{student.submissions} submissions</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-bold text-yellow-600">{student.impactIndex}</p>
-                        <p className="text-xs text-gray-500">Impact Index</p>
-                      </div>
+                      {submission.description && (
+                        <p className="text-gray-700">{submission.description}</p>
+                      )}
                     </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+                    <div className="flex flex-col space-y-2 ml-4">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleViewDocument(submission.document || submission.title)}
+                        className="flex items-center space-x-1"
+                      >
+                        <Eye className="w-4 h-4" />
+                        <span>View</span>
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => handleApprove(submission.id)}
+                        className="bg-green-600 hover:bg-green-700"
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => handleReject(submission.id)}
+                      >
+                        Reject
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
           </div>
+        </CardContent>
+      </Card>
 
-          {/* Summary Statistics */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <TrendingUp className="w-5 h-5" />
-                <span>Summary Statistics</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-gray-900">2,847</p>
-                  <p className="text-sm text-gray-600">Total Students</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-gray-900">1,234</p>
-                  <p className="text-sm text-gray-600">Active This Month</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-gray-900">89%</p>
-                  <p className="text-sm text-gray-600">Approval Rate</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-gray-900">2.3</p>
-                  <p className="text-sm text-gray-600">Avg Days to Verify</p>
+      {/* Events: Create & List */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center space-x-2">
+            <Plus className="w-5 h-5" />
+            <span>Create Event</span>
+          </CardTitle>
+          <CardDescription>Share upcoming opportunities with students</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="event-title">Title</Label>
+              <Input id="event-title" value={eventForm.title} onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })} placeholder="AI Workshop" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="event-date">Date</Label>
+              <Input id="event-date" type="date" value={eventForm.date} onChange={(e) => setEventForm({ ...eventForm, date: e.target.value })} />
+            </div>
+            <div className="space-y-2 md:col-span-3">
+              <Label htmlFor="event-description">Description</Label>
+              <Textarea id="event-description" value={eventForm.description} onChange={(e) => setEventForm({ ...eventForm, description: e.target.value })} placeholder="Details about the event..." />
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <Button className="bg-teal-600 hover:bg-teal-700" onClick={handleCreateEvent}>Save Event</Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Created Events</CardTitle>
+          <CardDescription>All events created by faculty</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            {events.length === 0 && (
+              <p className="text-sm text-gray-500">No events yet.</p>
+            )}
+            {events.map(evt => (
+              <div key={evt.id} className="p-4 bg-gray-50 rounded border">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-medium text-gray-900">{evt.title}</p>
+                    <p className="text-sm text-gray-600">{evt.description}</p>
+                  </div>
+                  <div className="text-sm text-gray-500">{new Date(evt.date).toLocaleDateString()}</div>
                 </div>
               </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -8,11 +8,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Badge } from './ui/badge';
 import { Progress } from './ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
-import { Upload, FileText, Clock, CheckCircle, XCircle, Filter } from 'lucide-react';
+import { Upload, FileText, Clock, CheckCircle, XCircle } from 'lucide-react';
+import { useDataStore } from '../hooks/useDataStore';
 
 export function Submissions() {
+  const { submissions, addSubmission } = useDataStore();
   const [selectedType, setSelectedType] = useState('all');
   const [selectedStatus, setSelectedStatus] = useState('all');
+
+  const [form, setForm] = useState({ title: '', type: '', description: '' });
 
   const activityTypes = [
     'Conferences',
@@ -24,83 +28,47 @@ export function Submissions() {
     'Research'
   ];
 
-  const submissions = [
-    {
-      id: 1,
-      title: "AWS Cloud Practitioner Certificate",
-      type: "Certifications",
-      dateSubmitted: "2024-01-15",
-      status: "approved",
-      description: "AWS Cloud Practitioner certification earned through online training",
-      document: "aws-cert-2024.pdf"
-    },
-    {
-      id: 2,
-      title: "Tech Conference 2024 Attendance",
-      type: "Conferences",
-      dateSubmitted: "2024-01-10",
-      status: "approved",
-      description: "Attended 3-day technology conference with keynote speakers",
-      document: "conference-certificate.pdf"
-    },
-    {
-      id: 3,
-      title: "Hackathon Winner Certificate",
-      type: "Competitions",
-      dateSubmitted: "2024-01-05",
-      status: "pending",
-      description: "First place winner in university hackathon",
-      document: "hackathon-winner.pdf"
-    },
-    {
-      id: 4,
-      title: "Summer Internship at TechCorp",
-      type: "Internships",
-      dateSubmitted: "2023-12-20",
-      status: "rejected",
-      description: "3-month software development internship",
-      document: "internship-letter.pdf",
-      feedback: "Please provide official letter with company letterhead"
-    },
-    {
-      id: 5,
-      title: "Student Council President",
-      type: "Leadership",
-      dateSubmitted: "2024-01-08",
-      status: "pending",
-      description: "Elected as Student Council President for academic year 2024",
-      document: "election-certificate.pdf"
-    }
-  ];
-
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'approved': return 'bg-green-100 text-green-800';
-      case 'pending': return 'bg-yellow-100 text-yellow-800';
-      case 'rejected': return 'bg-red-100 text-red-800';
+      case 'Approved': return 'bg-green-100 text-green-800';
+      case 'Pending': return 'bg-yellow-100 text-yellow-800';
+      case 'Rejected': return 'bg-red-100 text-red-800';
       default: return 'bg-gray-100 text-gray-800';
     }
   };
 
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case 'approved': return <CheckCircle className="w-4 h-4" />;
-      case 'pending': return <Clock className="w-4 h-4" />;
-      case 'rejected': return <XCircle className="w-4 h-4" />;
+      case 'Approved': return <CheckCircle className="w-4 h-4" />;
+      case 'Pending': return <Clock className="w-4 h-4" />;
+      case 'Rejected': return <XCircle className="w-4 h-4" />;
       default: return <FileText className="w-4 h-4" />;
     }
   };
 
-  const filteredSubmissions = submissions.filter(submission => {
-    const typeMatch = selectedType === 'all' || submission.type === selectedType;
-    const statusMatch = selectedStatus === 'all' || submission.status === selectedStatus;
-    return typeMatch && statusMatch;
-  });
+  const filteredSubmissions = useMemo(() => {
+    return submissions.filter(submission => {
+      const typeMatch = selectedType === 'all' || submission.type === selectedType;
+      const statusMatch = selectedStatus === 'all' || submission.status === selectedStatus;
+      return typeMatch && statusMatch;
+    });
+  }, [submissions, selectedType, selectedStatus]);
 
-  const statusCounts = {
-    approved: submissions.filter(s => s.status === 'approved').length,
-    pending: submissions.filter(s => s.status === 'pending').length,
-    rejected: submissions.filter(s => s.status === 'rejected').length
+  const statusCounts = useMemo(() => ({
+    Approved: submissions.filter(s => s.status === 'Approved').length,
+    Pending: submissions.filter(s => s.status === 'Pending').length,
+    Rejected: submissions.filter(s => s.status === 'Rejected').length
+  }), [submissions]);
+
+  const handleSubmit = () => {
+    if (!form.title) return;
+    addSubmission({
+      title: form.title,
+      type: form.type || 'Certifications',
+      description: form.description,
+      status: 'Pending'
+    });
+    setForm({ title: '', type: '', description: '' });
   };
 
   return (
@@ -119,7 +87,7 @@ export function Submissions() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-green-600">Approved</p>
-                <p className="text-2xl font-bold text-green-900">{statusCounts.approved}</p>
+                <p className="text-2xl font-bold text-green-900">{statusCounts.Approved}</p>
               </div>
               <CheckCircle className="w-8 h-8 text-green-600" />
             </div>
@@ -131,7 +99,7 @@ export function Submissions() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-yellow-600">Pending</p>
-                <p className="text-2xl font-bold text-yellow-900">{statusCounts.pending}</p>
+                <p className="text-2xl font-bold text-yellow-900">{statusCounts.Pending}</p>
               </div>
               <Clock className="w-8 h-8 text-yellow-600" />
             </div>
@@ -143,7 +111,7 @@ export function Submissions() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-red-600">Rejected</p>
-                <p className="text-2xl font-bold text-red-900">{statusCounts.rejected}</p>
+                <p className="text-2xl font-bold text-red-900">{statusCounts.Rejected}</p>
               </div>
               <XCircle className="w-8 h-8 text-red-600" />
             </div>
@@ -184,9 +152,9 @@ export function Submissions() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All Statuses</SelectItem>
-                      <SelectItem value="approved">Approved</SelectItem>
-                      <SelectItem value="pending">Pending</SelectItem>
-                      <SelectItem value="rejected">Rejected</SelectItem>
+                      <SelectItem value="Approved">Approved</SelectItem>
+                      <SelectItem value="Pending">Pending</SelectItem>
+                      <SelectItem value="Rejected">Rejected</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -203,26 +171,25 @@ export function Submissions() {
                     <div className="flex-1">
                       <div className="flex items-center space-x-3 mb-2">
                         <h3 className="font-semibold text-lg text-gray-900">{submission.title}</h3>
-                        <Badge variant="outline" className="text-xs">
-                          {submission.type}
-                        </Badge>
+                        {submission.type && (
+                          <Badge variant="outline" className="text-xs">
+                            {submission.type}
+                          </Badge>
+                        )}
                         <Badge className={getStatusColor(submission.status)}>
                           {getStatusIcon(submission.status)}
                           <span className="ml-1 capitalize">{submission.status}</span>
                         </Badge>
                       </div>
-                      <p className="text-gray-600 mb-2">{submission.description}</p>
-                      <div className="flex items-center space-x-4 text-sm text-gray-500">
-                        <span>Submitted: {new Date(submission.dateSubmitted).toLocaleDateString()}</span>
-                        <span>Document: {submission.document}</span>
-                      </div>
-                      {submission.feedback && (
-                        <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg">
-                          <p className="text-sm text-red-800">
-                            <strong>Feedback:</strong> {submission.feedback}
-                          </p>
-                        </div>
+                      {submission.description && (
+                        <p className="text-gray-600 mb-2">{submission.description}</p>
                       )}
+                      <div className="flex items-center space-x-4 text-sm text-gray-500">
+                        {submission.dateSubmitted && (
+                          <span>Submitted: {new Date(submission.dateSubmitted).toLocaleDateString()}</span>
+                        )}
+                        {submission.document && <span>Document: {submission.document}</span>}
+                      </div>
                     </div>
                   </div>
                 </CardContent>
@@ -246,11 +213,11 @@ export function Submissions() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="title">Achievement Title</Label>
-                  <Input id="title" placeholder="e.g., AWS Cloud Practitioner Certificate" />
+                  <Input id="title" placeholder="e.g., AI Workshop Certificate" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="type">Activity Type</Label>
-                  <Select>
+                  <Select value={form.type} onValueChange={(val) => setForm({ ...form, type: val })}>
                     <SelectTrigger>
                       <SelectValue placeholder="Select type" />
                     </SelectTrigger>
@@ -267,8 +234,10 @@ export function Submissions() {
                 <Label htmlFor="description">Description</Label>
                 <Textarea 
                   id="description" 
-                  placeholder="Provide details about your achievement, including dates, skills learned, and impact..."
+                  placeholder="Provide details about your achievement..."
                   rows={4}
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
                 />
               </div>
 
@@ -288,7 +257,7 @@ export function Submissions() {
 
               <div className="flex justify-end space-x-3">
                 <Button variant="outline">Save as Draft</Button>
-                <Button className="bg-blue-600 hover:bg-blue-700">Submit for Review</Button>
+                <Button className="bg-blue-600 hover:bg-blue-700" onClick={handleSubmit}>Submit for Review</Button>
               </div>
             </CardContent>
           </Card>

@@ -7,7 +7,7 @@ app = FastAPI(title="SkillFolio API", version="1.0.0")
 # CORS middleware for frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],  # Frontend URL
+    allow_origins=["*"],  # Broadened for local testing
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

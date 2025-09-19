@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -6,17 +6,22 @@ import { Input } from './ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Calendar, MapPin, Users, Clock, Search, Filter, Bookmark, ExternalLink } from 'lucide-react';
+import { useDataStore } from '../hooks/useDataStore';
 
 export function EventDiscovery() {
+  const { events: sharedEvents } = useDataStore();
+  
+  // Debug: Log shared events to see if they're being received
+  console.log('EventDiscovery - sharedEvents:', sharedEvents);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedType, setSelectedType] = useState('all');
   const [selectedSkill, setSelectedSkill] = useState('all');
-  const [savedEvents, setSavedEvents] = useState(new Set());
+  const [savedEvents, setSavedEvents] = useState(new Set<number>());
 
   const eventTypes = ['Conference', 'Competition', 'Workshop', 'Internship', 'Webinar', 'Hackathon'];
   const skillAreas = ['Programming', 'Design', 'Business', 'Data Science', 'Cybersecurity', 'Marketing'];
 
-  const events = [
+  const staticEvents = [
     {
       id: 1,
       title: "Global Tech Conference 2024",
@@ -115,7 +120,27 @@ export function EventDiscovery() {
     }
   ];
 
-  const filteredEvents = events.filter(event => {
+  // Map shared events into the same shape as static for display compatibility
+  const mappedSharedEvents = useMemo(() => sharedEvents.map(e => ({
+    id: e.id + 10000, // Ensure unique IDs by adding offset
+    title: e.title,
+    type: 'Workshop',
+    date: e.date,
+    endDate: e.date,
+    location: 'Campus',
+    organizer: e.createdBy || 'Faculty',
+    description: e.description,
+    skills: ['Programming'],
+    participants: 0,
+    deadline: e.date,
+    isVirtual: false,
+    fee: 'Free',
+    image: '/api/placeholder/400/200'
+  })), [sharedEvents]);
+
+  const combinedEvents = [...mappedSharedEvents, ...staticEvents];
+
+  const filteredEvents = combinedEvents.filter(event => {
     const matchesSearch = event.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          event.description.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesType = selectedType === 'all' || event.type === selectedType;
@@ -134,7 +159,7 @@ export function EventDiscovery() {
   };
 
   const upcomingEvents = filteredEvents.filter(event => new Date(event.date) > new Date());
-  const savedEventsList = events.filter(event => savedEvents.has(event.id));
+  const savedEventsList = combinedEvents.filter(event => savedEvents.has(event.id));
 
   return (
     <div className="space-y-6">
@@ -142,6 +167,11 @@ export function EventDiscovery() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Event Discovery</h1>
           <p className="text-gray-600">Discover conferences, competitions, internships, and workshops</p>
+          {sharedEvents.length > 0 && (
+            <p className="text-sm text-blue-600 mt-1">
+              {sharedEvents.length} faculty-created event{sharedEvents.length !== 1 ? 's' : ''} available
+            </p>
+          )}
         </div>
       </div>
 
@@ -216,6 +246,9 @@ export function EventDiscovery() {
                           </Badge>
                           {event.isVirtual && (
                             <Badge variant="secondary" className="text-xs">Virtual</Badge>
+                          )}
+                          {event.id > 10000 && (
+                            <Badge variant="default" className="text-xs bg-blue-600">Faculty Created</Badge>
                           )}
                         </div>
                         <CardTitle className="text-lg leading-tight">{event.title}</CardTitle>
@@ -307,6 +340,9 @@ export function EventDiscovery() {
                           </Badge>
                           {event.isVirtual && (
                             <Badge variant="secondary" className="text-xs">Virtual</Badge>
+                          )}
+                          {event.id > 10000 && (
+                            <Badge variant="default" className="text-xs bg-blue-600">Faculty Created</Badge>
                           )}
                         </div>
                         <CardTitle className="text-lg leading-tight">{event.title}</CardTitle>

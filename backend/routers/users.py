@@ -161,3 +161,46 @@ async def update_user_profile(
     db.refresh(profile)
     
     return {"message": "Profile updated successfully", "profile": profile}
+
+@router.post("/seed_demo")
+async def seed_demo_users(db: Session = Depends(get_db)):
+    """Create demo student and faculty users if they don't exist."""
+    created = []
+    users = [
+        {"username": "student1", "email": "student1@example.com", "role": "student"},
+        {"username": "faculty1", "email": "faculty1@example.com", "role": "faculty"},
+    ]
+    for u in users:
+        existing = get_user_by_username(db, u["username"]) or get_user_by_email(db, u["email"])
+        if not existing:
+            db_user = User(
+                username=u["username"],
+                email=u["email"],
+                hashed_password=get_password_hash("demo123"),
+                role=u["role"],
+                full_name=u["username"].title()
+            )
+            db.add(db_user)
+            db.commit()
+            db.refresh(db_user)
+            if u["role"] == "student":
+                db.add(StudentProfile(user_id=db_user.id))
+            else:
+                db.add(FacultyProfile(user_id=db_user.id))
+            db.commit()
+            created.append(u["username"])
+    return {"created": created}
+
+@router.post("/reset_demo")
+async def reset_demo_passwords(db: Session = Depends(get_db)):
+    """Reset demo users' passwords to 'demo123' with current hashing scheme."""
+    usernames = ["student1", "faculty1"]
+    updated = []
+    for uname in usernames:
+        user = get_user_by_username(db, uname)
+        if user:
+            user.hashed_password = get_password_hash("demo123")
+            db.add(user)
+            updated.append(uname)
+    db.commit()
+    return {"updated": updated}

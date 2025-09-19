@@ -82,21 +82,22 @@ export function Layout({ children, userType, currentPage }: LayoutProps) {
             })}
           </ul>
         </nav>
+      </div>
 
-        <div className="absolute bottom-6 left-4 right-4">
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col">
+        {/* Top Bar with Logout */}
+        <div className="w-full flex items-center justify-end px-6 py-4 border-b bg-white">
           <Button
             onClick={handleLogout}
             variant="outline"
-            className="w-full flex items-center space-x-2"
+            className="flex items-center space-x-2"
           >
             <LogOut className="w-4 h-4" />
             <span>Logout</span>
           </Button>
         </div>
-      </div>
 
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col">
         <main className="flex-1 p-6">
           {children}
         </main>

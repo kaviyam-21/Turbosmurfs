@@ -13,8 +13,8 @@ SECRET_KEY = "your-secret-key-here-change-in-production"
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
-# Password hashing
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# Password hashing: verify both pbkdf2_sha256 and bcrypt; prefer pbkdf2_sha256 for new hashes
+pwd_context = CryptContext(schemes=["pbkdf2_sha256", "bcrypt"], deprecated="auto")
 
 # Bearer token scheme
 security = HTTPBearer()
@@ -24,7 +24,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
 
 def get_password_hash(password: str) -> str:
-    """Hash a password."""
+    """Hash a password (uses pbkdf2_sha256 by default)."""
     return pwd_context.hash(password)
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
@@ -58,9 +58,15 @@ def get_user_by_email(db: Session, email: str) -> Optional[User]:
     """Get user by email from database."""
     return db.query(User).filter(User.email == email).first()
 
-def authenticate_user(db: Session, username: str, password: str) -> Optional[User]:
-    """Authenticate user with username and password."""
-    user = get_user_by_username(db, username)
+def get_user_by_identifier(db: Session, identifier: str) -> Optional[User]:
+    """Get user by either username or email based on the identifier."""
+    if "@" in identifier:
+        return get_user_by_email(db, identifier)
+    return get_user_by_username(db, identifier)
+
+def authenticate_user(db: Session, identifier: str, password: str) -> Optional[User]:
+    """Authenticate user with username or email and password."""
+    user = get_user_by_identifier(db, identifier)
     if not user:
         return None
     if not verify_password(password, user.hashed_password):

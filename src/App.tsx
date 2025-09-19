@@ -114,6 +114,10 @@ export default function App() {
           } 
         />
         <Route 
+          path="/teacher-dashboard" 
+          element={<Navigate to="/faculty/dashboard" replace />} 
+        />
+        <Route 
           path="/faculty/verify" 
           element={
             <ProtectedRoute requiredRole="faculty">

@@ -5,6 +5,7 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
+  loginDummy: (user: User) => void;
   logout: () => void;
   register: (data: {
     username: string;
@@ -30,8 +31,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const userData = await authAPI.getCurrentUser();
           setUser(userData);
         } catch (error) {
-          console.error('Failed to get user data:', error);
-          removeAuthToken();
+          // Fallback to locally stored user (for dummy login)
+          const storedUser = localStorage.getItem('user');
+          if (storedUser) {
+            try {
+              const parsed: User = JSON.parse(storedUser);
+              setUser(parsed);
+            } catch {
+              removeAuthToken();
+            }
+          } else {
+            removeAuthToken();
+          }
         }
       }
       setLoading(false);
@@ -55,6 +66,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error('Login failed:', error);
       throw error;
     }
+  };
+
+  const loginDummy = (dummyUser: User) => {
+    setAuthToken('dummy');
+    setUser(dummyUser);
+    localStorage.setItem('user', JSON.stringify(dummyUser));
   };
 
   const register = async (data: {
@@ -83,6 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     loading,
     login,
+    loginDummy,
     logout,
     register,
   };

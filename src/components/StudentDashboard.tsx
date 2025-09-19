@@ -1,26 +1,66 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { Badge } from './ui/badge';
 import { Progress } from './ui/progress';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Award, Calendar, Briefcase, Heart, TrendingUp, Star } from 'lucide-react';
+import { studentAPI, getAuthToken } from '../services/api';
+import { useAuth } from '../hooks/useAuth';
+import { useDataStore } from '../hooks/useDataStore';
 
 export function StudentDashboard() {
+  const { user } = useAuth();
+  const { events, submissions } = useDataStore();
+  const [welcome, setWelcome] = useState<string>('');
+  const [userInfo, setUserInfo] = useState<{ id: number; username: string; email: string; role: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchDashboard = async () => {
+      const token = getAuthToken();
+      if (token === 'dummy') {
+        setUserInfo({
+          id: user?.id || 0,
+          username: user?.username || 'student',
+          email: user?.email || '',
+          role: 'student'
+        });
+        setWelcome(`Welcome to student dashboard, ${(user?.full_name || user?.username) ?? 'Student'}!`);
+        setLoading(false);
+        return;
+      }
+      try {
+        const data = await studentAPI.getDashboard();
+        setWelcome(data.message);
+        setUserInfo(data.user);
+      } catch (err) {
+        setError('Failed to load dashboard.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchDashboard();
+  }, [user]);
+
+  const name = userInfo?.username || 'Student';
+  const email = userInfo?.email || '';
+
   const student = {
-    name: "Alex Johnson",
-    email: "alex.johnson@university.edu",
-    avatar: "/api/placeholder/100/100",
+    name,
+    email,
+    avatar: '/api/placeholder/100/100',
     impactIndex: 8.7,
-    yearOfStudy: "3rd Year",
-    major: "Computer Science"
+    yearOfStudy: '3rd Year',
+    major: 'Computer Science'
   };
 
   const quickStats = [
-    { label: "Certifications Earned", value: 12, icon: Award, color: "text-blue-600" },
-    { label: "Events Attended", value: 28, icon: Calendar, color: "text-teal-600" },
-    { label: "Internships Completed", value: 2, icon: Briefcase, color: "text-purple-600" },
-    { label: "Volunteering Hours", value: 145, icon: Heart, color: "text-orange-600" }
+    { label: 'Certifications Earned', value: submissions.filter(s => s.status === 'Approved').length, icon: Award, color: 'text-blue-600' },
+    { label: 'Events Attended', value: events.length, icon: Calendar, color: 'text-teal-600' },
+    { label: 'Pending Reviews', value: submissions.filter(s => s.status === 'Pending').length, icon: Briefcase, color: 'text-purple-600' },
+    { label: 'Total Submissions', value: submissions.length, icon: Heart, color: 'text-orange-600' }
   ];
 
   const participationData = [
@@ -40,20 +80,32 @@ export function StudentDashboard() {
     { month: 'Jun', activities: 7 }
   ];
 
-  const recentAchievements = [
-    { title: "AWS Cloud Practitioner", type: "Certification", date: "2 days ago", status: "verified" },
-    { title: "Tech Conference 2024", type: "Conference", date: "1 week ago", status: "verified" },
-    { title: "Hackathon Winner", type: "Competition", date: "2 weeks ago", status: "pending" },
-    { title: "Food Bank Volunteer", type: "Community Service", date: "3 weeks ago", status: "verified" }
-  ];
+  // Convert shared submissions to recent achievements format
+  const recentAchievements = submissions.slice(0, 4).map(submission => ({
+    title: submission.title,
+    type: submission.type || 'Achievement',
+    date: submission.dateSubmitted ? new Date(submission.dateSubmitted).toLocaleDateString() : 'Recently',
+    status: submission.status === 'Approved' ? 'verified' : submission.status === 'Pending' ? 'pending' : 'rejected'
+  }));
+
+  if (loading) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">Loading dashboard...</div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center text-red-600">{error}</div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-          <p className="text-gray-600">Welcome back, {student.name}!</p>
+          <p className="text-gray-600">{welcome || `Welcome back, ${student.name}!`}</p>
         </div>
         <div className="text-right">
           <p className="text-sm text-gray-500">Impact Index</p>
@@ -64,7 +116,6 @@ export function StudentDashboard() {
         </div>
       </div>
 
-      {/* Profile Summary Card */}
       <Card className="bg-gradient-to-r from-blue-600 to-teal-600 text-white border-0">
         <CardContent className="p-6">
           <div className="flex items-center space-x-4">
@@ -87,7 +138,31 @@ export function StudentDashboard() {
         </CardContent>
       </Card>
 
-      {/* Quick Stats */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Upcoming Events</CardTitle>
+          <CardDescription>Opportunities created by your faculty</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            {events.length === 0 && (
+              <p className="text-sm text-gray-500">No upcoming events yet.</p>
+            )}
+            {events.map(evt => (
+              <div key={evt.id} className="p-4 bg-gray-50 rounded border">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-medium text-gray-900">{evt.title}</p>
+                    <p className="text-sm text-gray-600">{evt.description}</p>
+                  </div>
+                  <div className="text-sm text-gray-500">{new Date(evt.date).toLocaleDateString()}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {quickStats.map((stat, index) => {
           const Icon = stat.icon;
@@ -107,9 +182,7 @@ export function StudentDashboard() {
         })}
       </div>
 
-      {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Participation Breakdown */}
         <Card>
           <CardHeader>
             <CardTitle>Activity Participation</CardTitle>
@@ -136,7 +209,6 @@ export function StudentDashboard() {
           </CardContent>
         </Card>
 
-        {/* Monthly Trends */}
         <Card>
           <CardHeader>
             <CardTitle>Monthly Activity Trends</CardTitle>
@@ -156,7 +228,6 @@ export function StudentDashboard() {
         </Card>
       </div>
 
-      {/* Recent Achievements */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center space-x-2">

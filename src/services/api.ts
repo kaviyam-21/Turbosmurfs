@@ -32,6 +32,11 @@ api.interceptors.response.use(
   },
   (error: AxiosError) => {
     if (error.response?.status === 401) {
+      const token = localStorage.getItem('access_token');
+      if (token === 'dummy') {
+        // Ignore 401s in dummy mode (no backend auth)
+        return Promise.reject(error);
+      }
       // Token expired or invalid
       localStorage.removeItem('access_token');
       localStorage.removeItem('user');
